@@ -8,7 +8,8 @@ A local, privacy-first Windows chess training and AI coaching setup that connect
 | :--- | :--- |
 | **Stockfish** | Local UCI chess engine (installed via `winget`). |
 | **Interactive Visual Chess MCP** ([tintins-chess-analysis](https://github.com/Chess-analysis-mcp/tintins-chess-analysis)) | Shared MCP server + offline `chessground` web board with live move arrows, evaluation graphs, and blunder puzzles so your AI assistant can jump directly to mistakes on screen while coaching you. |
-| **`apply_board_skin.py`** | Replaces the default flat board with real Lichess open-source textures (**Walnut Wood**, **Maple Wood**, **Olive Slate**, **Blue Marble**, **Dark Leather**, **Classic Brown**), 5 SVG piece sets (**Maestro**, **Staunty 3D**, **California**, **Merida**, **CBurnett**), warm obsidian chrome, and a live header theme switcher. |
+| **`apply_board_skin.py`** | Replaces the default flat board with real Lichess open-source textures (**Walnut Wood**, **Maple Wood**, **Olive Slate**, **Blue Marble**, **Dark Leather**, **Classic Brown**), 5 SVG piece sets (**Maestro**, **Staunty 3D**, **California**, **Merida**, **CBurnett**), equal-height 3-column resizable workspace, **`⛶ Full Screen`** focus mode with compact right puzzle rail, live **Sync Confirmation Code** bar, offline puzzle progress tracker, and live theme switcher. |
+| **`apply_coach_upgrades.py`** | Adds **instant pre-computed Stockfish + deterministic move explanations (`< 1 ms` cached)** for **"From your games"** and Lichess tactics puzzles with **bracketed plain-English move notation** (e.g., `` `46...Rb6+` (Black Rook to b6, check) ``), interactive **`▶ Future moves`** and **`▶ Watch why [move] fails`** visual board playback, 2-stage hints + auto-retry, lazy PGN history loading, direct **Google Gemini API** routing (`/v1beta/openai`), and a persistent warm Antigravity CLI backend (`Gemini Neon (Low)`). |
 | **En Croissant** | Modern local desktop chess workspace for PGN databases, eval graphs, and spaced-repetition opening drills. |
 | **Lucas Chess R6** | Desktop training GUI with **Tutor Mode** that intercepts blunders mid-game and makes you retry. |
 | **`sync_chess_games.py` + Daily Task** | Pulls new Chess.com games via the official public API, deduplicates by game URL, appends to your master PGN, and generates a Stockfish Markdown blunder report (`reports/latest_report.md`). |
@@ -99,11 +100,30 @@ Once connected, your AI assistant gets live tools (`analyze_game`, `goto_mistake
 
 ---
 
+## Instant In-Hand Puzzle Explanations & Multi-Tier AI Coach
+
+- **Zero-Wait Instant Breakdowns (`< 1 ms` cached):** Whenever a puzzle is served, Stockfish + deterministic board analysis (`upgrades/server/core/instant_explain.py`) pre-computes the breakdown in the background while you think. On **"From your games"** puzzles it auto-displays the instant you finish with:
+  1. **Why your game move cost `−X%` win chance** (tactical/positional reason + exact opponent refutation line),
+  2. **The best move & why it's best** (eval, motif, criticality / alternatives),
+  3. **Future moves around the best move** with **bracketed plain-English notation** (e.g. `` `28. Qxf7+` (White Queen takes on f7, check) ``) and clickable **`▶ Future moves`** / **`▶ Watch why [move] fails`** visual board playback buttons.
+- **Optional Deeper AI Coach & Follow-Up Chat:** Click **`🤖 Deeper AI take`** or type a custom question in chat to route to:
+  1. **Direct Google Gemini / OpenAI-compatible API** (`https://generativelanguage.googleapis.com/v1beta/openai` + `gemini-2.5-flash`, auto-detected for Google keys),
+  2. **Antigravity CLI Warm Worker** (`Gemini Neon (Low)`, skipped at startup when a direct API key is active),
+  3. **Claude Code CLI** (headless subscription fallback).
+- **Canonical Verification Suite:** Run `upgrades/tests/test_instant_explain_canonical.py` against a patched checkout to verify mate, stalemate, hanging-piece, fork, promotion, en passant, capture-with-check, legal move replay, and plain-English bracketed notation assertions.
+
+---
+
 ## Privacy & Security
 
 - **No credentials or browser automation:** Game syncing uses Chess.com's public read-only Published Data API.
+- **Keep API keys out of config files:** Prefer storing any optional AI key in a Windows User Environment Variable instead of `settings.json`:
+  ```powershell
+  [Environment]::SetEnvironmentVariable("CHESS_LOCAL_LLM_API_KEY", "<your-key>", "User")
+  ```
+  (`upgrades/server/core/settings.py` ensures blank fields in `settings.json` never overwrite environment-supplied secrets.)
 - **No personal data in version control:** `.gitignore` blocks all `.pgn` files, `state.json`, `config.json`, `mcp_config.snippet.json`, logs, and generated reports.
-- **100% local engine analysis:** Stockfish runs locally on your machine.
+- **100% local engine analysis:** Stockfish and instant puzzle breakdowns run 100% locally on your machine.
 
 ---
 

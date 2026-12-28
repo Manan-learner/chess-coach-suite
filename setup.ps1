@@ -135,6 +135,8 @@ if (-not $SkipMcp) {
     }
     $snippetPath = Join-Path $InstallDir "mcp_config.snippet.json"
     $snippet | ConvertTo-Json -Depth 5 | Set-Content -Path $snippetPath -Encoding UTF8
+    Write-Host "Applying Chess Coach Suite upgrades (instant Stockfish explanations, playback UI, Google Gemini routing)..."
+    & $sysPy (Join-Path $RepoRoot "apply_coach_upgrades.py") --target $McpDir
     Write-Host "Applying Lichess tournament board & piece skins..."
     & $sysPy (Join-Path $RepoRoot "apply_board_skin.py") --target $McpDir
     Write-Host "Interactive Chess MCP ready. Merge $snippetPath into your AI client's mcp_config.json." -ForegroundColor Green

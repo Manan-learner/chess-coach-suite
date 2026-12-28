@@ -334,8 +334,13 @@ def apply_skin(target_repo: Path) -> None:
     with ThreadPoolExecutor(max_workers=12) as ex:
         list(ex.map(lambda item: download_file(item[0], item[1]), jobs))
 
-    (skins_dir / "skin.css").write_text(build_skin_css(), encoding="utf-8")
-    (skins_dir / "skin-switcher.js").write_text(SKIN_JS, encoding="utf-8")
+    bundled_skins = Path(__file__).resolve().parent / "upgrades" / "frontend" / "skins"
+    bundled_css = bundled_skins / "skin.css"
+    bundled_js = bundled_skins / "skin-switcher.js"
+    css_text = bundled_css.read_text(encoding="utf-8") if bundled_css.is_file() else build_skin_css()
+    js_text = bundled_js.read_text(encoding="utf-8") if bundled_js.is_file() else SKIN_JS
+    (skins_dir / "skin.css").write_text(css_text, encoding="utf-8")
+    (skins_dir / "skin-switcher.js").write_text(js_text, encoding="utf-8")
 
     # Inject links into frontend/index.html cleanly (idempotent)
     html = index_html.read_text(encoding="utf-8")
