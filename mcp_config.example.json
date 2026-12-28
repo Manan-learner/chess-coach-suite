@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "chess-review": {
+      "command": "<PATH_TO_CHESS_REVIEW_MCP>\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m",
+        "server.mcp_server"
+      ],
+      "env": {
+        "PYTHONPATH": "<PATH_TO_CHESS_REVIEW_MCP>",
+        "CHESS_USERNAME": "<YOUR_CHESS_COM_USERNAME>",
+        "STOCKFISH_PATH": "<PATH_TO_STOCKFISH_EXE>",
+        "CHESS_PROFILE_RECENT": "100",
+        "CHESS_PROFILE_LIFETIME": "all"
+      }
+    }
+  }
+}

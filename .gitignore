@@ -1,0 +1,26 @@
+# Python environments & caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Personal chess data, game archives, and generated reports
+*.pgn
+*.pgn.gz
+state.json
+config.json
+analysis_results.json
+dashboard_data.json
+mcp_config.snippet.json
+*.log
+new_games/
+reports/
+installers/
+ChessReviewMCP/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

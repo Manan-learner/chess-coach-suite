@@ -1,0 +1,119 @@
+# Chess Coach Suite
+
+A local, privacy-first Windows chess training and AI coaching setup that connects **Stockfish**, **Chess.com's public API**, **interactive visual chessboards**, and **Model Context Protocol (MCP)** so you can review games visually, talk through mistakes with an AI coach, and receive automatic daily blunder reports.
+
+## What It Sets Up
+
+| Component | Role |
+| :--- | :--- |
+| **Stockfish** | Local UCI chess engine (installed via `winget`). |
+| **Interactive Visual Chess MCP** ([tintins-chess-analysis](https://github.com/Chess-analysis-mcp/tintins-chess-analysis)) | Shared MCP server + offline `chessground` web board with live move arrows, evaluation graphs, and blunder puzzles so your AI assistant can jump directly to mistakes on screen while coaching you. |
+| **`apply_board_skin.py`** | Replaces the default flat board with real Lichess open-source textures (**Walnut Wood**, **Maple Wood**, **Olive Slate**, **Blue Marble**, **Dark Leather**, **Classic Brown**), 5 SVG piece sets (**Maestro**, **Staunty 3D**, **California**, **Merida**, **CBurnett**), warm obsidian chrome, and a live header theme switcher. |
+| **En Croissant** | Modern local desktop chess workspace for PGN databases, eval graphs, and spaced-repetition opening drills. |
+| **Lucas Chess R6** | Desktop training GUI with **Tutor Mode** that intercepts blunders mid-game and makes you retry. |
+| **`sync_chess_games.py` + Daily Task** | Pulls new Chess.com games via the official public API, deduplicates by game URL, appends to your master PGN, and generates a Stockfish Markdown blunder report (`reports/latest_report.md`). |
+| **`analyze_patterns.py`** | Multi-year habit & opening trend analyzer (castling rate, early Queen habits, 1-move piece drop cliff, session fatigue/tilt, stalemate leaks). |
+
+```mermaid
+flowchart LR
+    API["Chess.com Public API"] --> Sync["sync_chess_games.py (Daily Task)"]
+    Sync --> PGN["Master PGN Archive"]
+    Sync --> SF["Local Stockfish"]
+    SF --> Rep["reports/latest_report.md"]
+    PGN --> Trends["analyze_patterns.py"]
+    PGN --> Apps["En Croissant / Lucas Chess"]
+    AI["AI Assistant (MCP Client)"] <--> MCP["chess-review MCP Server"]
+    MCP <--> SF
+    MCP <--> Board["Live Interactive chessground Board"]
+```
+
+---
+
+## Quick Start (Windows)
+
+### Prerequisites
+- Windows 10/11 with **Python 3.11+**, **Git**, **winget**, and optionally **[uv](https://docs.astral.sh/uv/)**.
+
+### One-Command Setup
+```powershell
+git clone https://github.com/Manan-learner/chess-coach-suite.git
+cd chess-coach-suite
+.\setup.ps1 -ChessUsername "YOUR_CHESS_COM_USERNAME"
+```
+
+Optional flags:
+- `-SyncTime "21:00"` — Change the daily scheduled sync time (24h format).
+- `-InstallDir "C:\Path\To\Folder"` — Choose where archives, logs, and reports live (default: `~\Documents\ChessCoachSuite`).
+- `-SkipApps` — Skip installing En Croissant & Lucas Chess.
+- `-SkipMcp` — Skip cloning/setting up the interactive visual Chess MCP server.
+- `-SkipDailySync` — Skip creating the daily scheduled sync task.
+
+---
+
+## Connecting Your AI Client (MCP)
+
+`setup.ps1` generates a local `mcp_config.snippet.json` (gitignored) with your exact local paths. Merge it into your MCP client config (Antigravity, Claude Code, Cursor, etc.)—see [`mcp_config.example.json`](./mcp_config.example.json):
+
+```json
+{
+  "mcpServers": {
+    "chess-review": {
+      "command": "<PATH_TO_CHESS_REVIEW_MCP>\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "server.mcp_server"],
+      "env": {
+        "PYTHONPATH": "<PATH_TO_CHESS_REVIEW_MCP>",
+        "CHESS_USERNAME": "<YOUR_CHESS_COM_USERNAME>",
+        "STOCKFISH_PATH": "<PATH_TO_STOCKFISH_EXE>",
+        "CHESS_PROFILE_RECENT": "100",
+        "CHESS_PROFILE_LIFETIME": "all"
+      }
+    }
+  }
+}
+```
+
+> **Windows Smart App Control note:** `setup.ps1` intentionally passes `--python-preference only-system` to `uv` and launches the MCP server using your signed system Python inside `.venv` to avoid Windows Application Control blocks (`os error 4551`).
+
+Once connected, your AI assistant gets live tools (`analyze_game`, `goto_mistake`, `get_engine_line`, `get_player_profile`, `next_puzzle`, `solve_puzzle`) synced directly with the `chessground` board in your browser.
+
+---
+
+## CLI Usage
+
+### Daily Sync & Stockfish Blunder Reports
+```powershell
+# Incremental sync (appends only newly played games + runs Stockfish report if any found)
+.\.venv\Scripts\python.exe sync_chess_games.py --username YOUR_HANDLE
+
+# Re-run a Stockfish blunder report on your latest 5 games immediately
+.\.venv\Scripts\python.exe sync_chess_games.py --username YOUR_HANDLE --analyze-last 5
+
+# Full archive pull without engine analysis
+.\.venv\Scripts\python.exe sync_chess_games.py --username YOUR_HANDLE --full --no-analyze
+```
+
+### Multi-Year Opening & Habit Trend Report
+```powershell
+.\.venv\Scripts\python.exe analyze_patterns.py --pgn path\to\all_games.pgn --username YOUR_HANDLE
+```
+
+---
+
+## Privacy & Security
+
+- **No credentials or browser automation:** Game syncing uses Chess.com's public read-only Published Data API.
+- **No personal data in version control:** `.gitignore` blocks all `.pgn` files, `state.json`, `config.json`, `mcp_config.snippet.json`, logs, and generated reports.
+- **100% local engine analysis:** Stockfish runs locally on your machine.
+
+---
+
+## Credits & License
+
+Licensed under the [MIT License](./LICENSE).
+
+Built on top of outstanding open-source chess software:
+- [Stockfish](https://stockfishchess.org/)
+- [python-chess](https://github.com/niklasf/python-chess)
+- [Chess Review MCP (`tintins-chess-analysis`)](https://github.com/Chess-analysis-mcp/tintins-chess-analysis) (MIT)
+- [En Croissant](https://github.com/franciscoBSalgueiro/en-croissant)
+- [Lucas Chess R6](https://github.com/lukasmonk/lucaschessR6)
