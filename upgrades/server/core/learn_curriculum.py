@@ -42,12 +42,13 @@ def load_progress() -> dict[str, Any]:
             if isinstance(raw, dict):
                 return {
                     "completed": list(dict.fromkeys(raw.get("completed") or [])),
+                    "openings_practiced": list(dict.fromkeys(raw.get("openings_practiced") or [])),
                     "last_lesson": raw.get("last_lesson"),
                     "updated_at": raw.get("updated_at"),
                 }
         except Exception:  # noqa: BLE001
             pass
-        return {"completed": [], "last_lesson": None, "updated_at": None}
+        return {"completed": [], "openings_practiced": [], "last_lesson": None, "updated_at": None}
 
 
 def save_progress(data: dict[str, Any]) -> dict[str, Any]:
@@ -56,6 +57,7 @@ def save_progress(data: dict[str, Any]) -> dict[str, Any]:
         os.makedirs(os.path.dirname(path), exist_ok=True)
         out = {
             "completed": list(dict.fromkeys(data.get("completed") or [])),
+            "openings_practiced": list(dict.fromkeys(data.get("openings_practiced") or [])),
             "last_lesson": data.get("last_lesson"),
             "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         }
@@ -71,6 +73,13 @@ def mark_completed(lesson_id: str) -> dict[str, Any]:
     if lesson_id not in prog["completed"]:
         prog["completed"].append(lesson_id)
     prog["last_lesson"] = lesson_id
+    return save_progress(prog)
+
+
+def mark_opening_practiced(opening_id: str) -> dict[str, Any]:
+    prog = load_progress()
+    if opening_id not in prog["openings_practiced"]:
+        prog["openings_practiced"].append(opening_id)
     return save_progress(prog)
 
 

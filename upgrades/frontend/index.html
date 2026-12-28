@@ -225,12 +225,13 @@
       </aside>
 
       <!-- Learn mode: structured multi-track curriculum (Fundamentals, Classics, Tactics, Endgames,
-           Immortal Master Games & Personal Habit Fixes) sharing the live interactive chessboard. -->
+           Immortal Master Games & Personal Habit Fixes) + all 3,733 ECO book openings. -->
       <aside class="learn-rail" id="learn-rail" hidden aria-label="Learn chess curriculum">
         <div class="ln-top">
           <div class="ln-top-row">
-            <button type="button" id="ln-view-catalog" class="ln-tab active">All Tracks</button>
-            <button type="button" id="ln-view-lesson" class="ln-tab">Current Lesson</button>
+            <button type="button" id="ln-view-catalog" class="ln-tab active">Tracks</button>
+            <button type="button" id="ln-view-lesson" class="ln-tab">Lesson</button>
+            <button type="button" id="ln-view-openings" class="ln-tab">Openings</button>
             <span class="ln-prog-pill" id="ln-prog-pill">0 / 24 ✓</span>
           </div>
           <div class="ln-prog-track"><div class="ln-prog-fill" id="ln-prog-fill"></div></div>
@@ -261,16 +262,79 @@
             <button type="button" id="ln-prev" class="pz-ghost">‹ Prev</button>
             <button type="button" id="ln-next" class="pz-next">Next ›</button>
           </div>
+        </div>
 
-          <div class="ln-chat" id="ln-chat">
-            <div class="ln-chat-head">Ask Coach about this position</div>
-            <div id="ln-chat-messages" class="chat-messages"></div>
-            <form id="ln-chat-form" class="chat-form">
-              <input id="ln-chat-input" type="text" autocomplete="off"
-                placeholder="Ask why a move works or fails…" aria-label="Ask coach about this lesson" />
-              <button type="submit" id="ln-chat-send" aria-label="Send" title="Send">→</button>
-            </form>
+        <div id="ln-openings" class="ln-openings" hidden>
+          <div id="ln-op-browse" class="ln-op-browse">
+            <input id="ln-op-search" class="ln-op-search" type="search" autocomplete="off"
+              placeholder="Search all 3,733 book openings (Italian, Sicilian, C50…)" />
+            <div class="ln-op-vols" id="ln-op-vols">
+              <button type="button" class="ln-vol active" data-vol="">All</button>
+              <button type="button" class="ln-vol" data-vol="A" title="Flank Openings (English, Reti, Dutch, Benoni)">A · Flank</button>
+              <button type="button" class="ln-vol" data-vol="B" title="Semi-Open (Sicilian, Caro-Kann, Scandinavian, Pirc)">B · Semi-Open</button>
+              <button type="button" class="ln-vol" data-vol="C" title="Open Games & French (Italian, Ruy Lopez, Scotch, French)">C · Open</button>
+              <button type="button" class="ln-vol" data-vol="D" title="Closed & Semi-Closed (Queen's Gambit, Slav, London, Grunfeld)">D · Closed</button>
+              <button type="button" class="ln-vol" data-vol="E" title="Indian Defenses (King's Indian, Nimzo-Indian, Queen's Indian)">E · Indian</button>
+            </div>
+            <div class="ln-op-chips" id="ln-op-chips">
+              <button type="button" class="ln-chip" data-q="Italian Game">Italian</button>
+              <button type="button" class="ln-chip" data-q="Ruy Lopez">Ruy Lopez</button>
+              <button type="button" class="ln-chip" data-q="Sicilian Defense">Sicilian</button>
+              <button type="button" class="ln-chip" data-q="French Defense">French</button>
+              <button type="button" class="ln-chip" data-q="Caro-Kann">Caro-Kann</button>
+              <button type="button" class="ln-chip" data-q="Queen's Gambit">Queen's Gambit</button>
+              <button type="button" class="ln-chip" data-q="London System">London</button>
+              <button type="button" class="ln-chip" data-q="King's Indian">King's Indian</button>
+              <button type="button" class="ln-chip" data-q="Scotch Game">Scotch</button>
+              <button type="button" class="ln-chip" data-q="Scandinavian">Scandinavian</button>
+            </div>
+            <div class="ln-op-meta" id="ln-op-meta">Loading book openings…</div>
+            <div class="ln-op-list" id="ln-op-list"></div>
+            <button type="button" id="ln-op-more" class="pz-ghost" hidden>Load more openings</button>
           </div>
+
+          <div id="ln-op-detail" class="ln-op-detail" hidden>
+            <div class="ln-op-detail-top">
+              <button type="button" id="ln-op-back" class="pz-ghost">← All Openings</button>
+              <button type="button" id="ln-op-parent" class="pz-ghost" hidden></button>
+            </div>
+            <div class="ln-op-header">
+              <span class="ln-eco-badge" id="ln-op-eco"></span>
+              <h2 class="ln-title" id="ln-op-name"></h2>
+            </div>
+            <div class="ln-card">
+              <div class="ln-op-pgn" id="ln-op-pgn"></div>
+              <div class="ln-op-curmove" id="ln-op-curmove"></div>
+              <div class="ln-feedback" id="ln-op-feedback" hidden></div>
+              <div class="ln-drill-actions">
+                <button type="button" id="ln-op-play" class="pz-ghost">▶ Play line</button>
+                <button type="button" id="ln-op-flip" class="pz-ghost">⇅ Flip</button>
+                <button type="button" id="ln-op-drill-w" class="pz-ghost">🎯 Practice White</button>
+                <button type="button" id="ln-op-drill-b" class="pz-ghost">🎯 Practice Black</button>
+                <button type="button" id="ln-op-hint" class="pz-ghost" hidden>Hint</button>
+                <button type="button" id="ln-op-show" class="pz-ghost" hidden>Show move</button>
+                <button type="button" id="ln-op-stop-drill" class="pz-ghost" hidden>Exit drill</button>
+              </div>
+            </div>
+            <div class="ln-nav">
+              <button type="button" id="ln-op-prev" class="pz-ghost">‹ Prev</button>
+              <button type="button" id="ln-op-next" class="pz-next">Next ›</button>
+            </div>
+            <div class="ln-op-conts-wrap" id="ln-op-conts-wrap" hidden>
+              <div class="ln-chat-head">Sub-variations from this position</div>
+              <div class="ln-op-conts" id="ln-op-conts"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="ln-chat" id="ln-chat" hidden>
+          <div class="ln-chat-head">Ask Coach about this position</div>
+          <div id="ln-chat-messages" class="chat-messages"></div>
+          <form id="ln-chat-form" class="chat-form">
+            <input id="ln-chat-input" type="text" autocomplete="off"
+              placeholder="Ask about plans, ideas, or why a move works…" aria-label="Ask coach about this position" />
+            <button type="submit" id="ln-chat-send" aria-label="Send" title="Send">→</button>
+          </form>
         </div>
       </aside>
 
