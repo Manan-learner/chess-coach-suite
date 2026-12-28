@@ -259,20 +259,32 @@ async function giveHint() {
 
 async function giveUp() {
   const p = puzzle;
-  if (p?.state !== "open" || wanted) return;
+  if (!p || p.state === "done" || wanted) return;
   p.hint = null;
   p.outcome = "failed";
   p.state = "busy";
+  p.status = "Loading best move…";
   showPuzzle(p);
-  const res = await postJson("/api/puzzle/giveup", { id: p.id }).catch(() => null);
-  if (!res) {
+  const res = await postJson("/api/puzzle/giveup", { id: p.id })
+    .catch((err) => ({ error: err?.message || "Couldn't load solution — try again." }));
+  if (!res || res.error) {
     p.outcome = null;
     p.state = "open";
+    p.status = res?.error || "Couldn't load solution — click Next puzzle.";
     return showPuzzle(p);
   }
-  const line = { from: p.position, ucis: res.solution_uci || [], sans: res.solution_san };
+  const startFen = res.solve_fen || res.instant_explanation?.refutation_from_fen || p.solve_fen || p.position;
+  if (p.own && startFen && p.position !== startFen) {
+    p.position = startFen;
+  }
+  const line = { from: p.position, ucis: (res.solution_uci || []).filter(Boolean), sans: res.solution_san || [] };
   for (const uci of line.ucis) {
-    movePiece(p, uci);
+    try {
+      p.arrows = [arrow(uci, "green")];
+      movePiece(p, uci);
+    } catch (_) {
+      break;
+    }
     await sleep(480);
   }
   finish(p, "failed", line, res.instant_explanation);

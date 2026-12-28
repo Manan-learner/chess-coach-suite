@@ -134,13 +134,39 @@ class MoveBody(BaseModel):
     uci: str
 
 
+def _find_puzzle_by_id(puzzle_id: str) -> dict | None:
+    found = puzzles_mod.get_puzzle(puzzle_id)
+    if found:
+        return found
+    if ":" in puzzle_id:
+        for cand in puzzle_mistakes._candidate_mistakes():
+            if cand.get("key") == puzzle_id:
+                out = dict(cand)
+                out["source"] = "your_games"
+                out["id"] = puzzle_id
+                out.pop("pgn", None)
+                return out
+    return None
+
+
+def _resolve_active_puzzle(puzzle_id: str):
+    """Return active PuzzleProgress, auto-recovering from disk if the server restarted."""
+    prog = puzzle_session.get_current()
+    if prog is not None and prog.id == puzzle_id:
+        return prog
+    found = _find_puzzle_by_id(puzzle_id)
+    if not found:
+        return None
+    return puzzle_session.set_current(found)
+
+
 @router.post("/puzzle/move")
 def puzzle_move(body: MoveBody) -> JSONResponse:
     """Validate the solver's move at the current step; advance, fail, or complete the puzzle."""
     if not config.PUZZLES_ENABLED:
         return _disabled()
-    prog = puzzle_session.get_current()
-    if prog is None or prog.id != body.id:
+    prog = _resolve_active_puzzle(body.id)
+    if prog is None:
         return JSONResponse({"error": "No active puzzle (load one first)."}, status_code=409)
 
     # The solution is never sent on a miss: the user can keep trying, or press "Show solution".
@@ -168,15 +194,17 @@ def puzzle_hint(body: PuzzleIdBody) -> JSONResponse:
     """Reveal the piece to move on 1st click, and the destination square on 2nd click (unrated)."""
     if not config.PUZZLES_ENABLED:
         return _disabled()
-    prog = puzzle_session.get_current()
-    # Recover gracefully if server restarted while the browser still had a puzzle open
-    if prog is None or prog.id != body.id:
-        found = puzzles_mod.get_puzzle(body.id)
-        if not found:
-            return JSONResponse({"error": "Puzzle session expired — click Next puzzle."}, status_code=409)
-        prog = puzzle_session.set_current(found)
+    prog = _resolve_active_puzzle(body.id)
+    if prog is None:
+        return JSONResponse({"error": "Puzzle session expired — click Next puzzle."}, status_code=409)
     if prog.puzzle.get("source") == "your_games":
         best = prog.puzzle.get("best_uci")
+        try:
+            inst = instant_explain.build_explanation(prog.puzzle, "failed", tried=prog.tried)
+            if inst.get("best_line_uci"):
+                best = inst["best_line_uci"][0]
+        except Exception:  # noqa: BLE001
+            pass
         if not best:
             return JSONResponse({"error": "No hint available for this position."}, status_code=400)
         prog.hints_used += 1
@@ -200,12 +228,12 @@ def puzzle_giveup(body: PuzzleIdBody) -> JSONResponse:
     """Reveal the full remaining solution and score the puzzle 0 (unrated)."""
     if not config.PUZZLES_ENABLED:
         return _disabled()
-    prog = puzzle_session.get_current()
-    if prog is None or prog.id != body.id:
-        return JSONResponse({"error": "No active puzzle."}, status_code=409)
+    prog = _resolve_active_puzzle(body.id)
+    if prog is None:
+        return JSONResponse({"error": "Puzzle session expired — click Next puzzle."}, status_code=409)
 
     if prog.puzzle.get("source") == "your_games":
-        # Reveal the engine's best move (from the original analysis) + record a spaced-rep miss.
+        # Reveal the live Stockfish best move + instant explanation & record a spaced-rep miss.
         # Never touches Glicko.
         if not prog.scored:
             prog.failed = True
@@ -214,20 +242,26 @@ def puzzle_giveup(body: PuzzleIdBody) -> JSONResponse:
             puzzle_rating.save_state(state)
             prog.scored = True
         prog.finished = True
-        best_uci = prog.puzzle.get("best_uci")
-        best_san = prog.puzzle.get("best_san")
+        inst = None
+        try:
+            inst = instant_explain.build_explanation(prog.puzzle, "failed", tried=prog.tried)
+        except Exception:  # noqa: BLE001
+            pass
+        # Always match the live Stockfish best move shown in the instant explanation (never stale)
+        best_uci = (inst.get("best_line_uci") or [None])[0] if inst else None
+        best_san = (inst.get("best_line_san") or [None])[0] if inst else None
+        best_uci = best_uci or prog.puzzle.get("best_uci")
+        best_san = best_san or prog.puzzle.get("best_san")
         payload = {
+            "solve_fen": prog.puzzle.get("fen"),
             "solution_uci": [best_uci] if best_uci else [],
             "solution_san": [best_san] if best_san else [],
         }
-        try:
-            inst = instant_explain.build_explanation(prog.puzzle, "failed", tried=prog.tried)
+        if inst:
             payload["instant_explanation"] = {
                 **inst,
                 "chat_fen": prog.puzzle.get("solve_fen") or prog.puzzle.get("fen"),
             }
-        except Exception:  # noqa: BLE001
-            pass
         return JSONResponse(payload)
 
     if not prog.scored:
@@ -346,20 +380,6 @@ class ExplainBody(BaseModel):
     outcome: str  # as named by puzzle_flow.play
     your_move: str | None = None
     mode: str = "instant"  # "instant" (prefetched Stockfish + move_coach) or "ai" (optional LLM take)
-
-
-def _find_puzzle_by_id(puzzle_id: str) -> dict | None:
-    found = puzzles_mod.get_puzzle(puzzle_id)
-    if found:
-        return found
-    if ":" in puzzle_id:
-        for cand in puzzle_mistakes._candidate_mistakes():
-            if cand.get("key") == puzzle_id:
-                out = dict(cand)
-                out["source"] = "your_games"
-                out["id"] = puzzle_id
-                return out
-    return None
 
 
 @router.post("/puzzle/explain")
