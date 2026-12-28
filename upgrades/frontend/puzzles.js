@@ -3,6 +3,7 @@ import { getJson, postJson } from "./api.js";
 import { refitBoard } from "./board-size.js";
 import { arrow } from "./board.js";
 import { closeGamesDrawer, hasAccount, openLatestGame } from "./games-panel.js";
+import { closeLearn, learnOpen } from "./learn.js";
 import { openGame, openings } from "./open-game.js";
 import { appMode, puzzleAnimations, puzzleAutoAdvance } from "./preferences.js";
 import { applyInstantExplanation, explainNow, initPuzzleCoach } from "./puzzle-coach.js";
@@ -30,6 +31,7 @@ export const puzzlesWereOpen = () => recall("pzLastMode") === "1"; // when the p
 
 export function openPuzzles() {
   if (puzzlesOpen()) return;
+  if (learnOpen()) closeLearn({ restoreReview: false });
   remember("pzLastMode", "1");
   closeGamesDrawer();
   showReviewScreen(false);
@@ -42,15 +44,21 @@ export function openPuzzles() {
 }
 
 // A puzzle stays as it is until the user comes back; a Storm run ends.
-function closePuzzles() {
+export function closePuzzles({ restoreReview = true } = {}) {
+  if (learnOpen()) {
+    closeLearn({ restoreReview });
+    return;
+  }
   if (!puzzlesOpen()) return;
   remember("pzLastMode", "0");
   clearTimeout(advance);
   if (mode !== "solve") endStorm();
   setMode("off");
-  refitBoard();
-  showReviewScreen(true);
-  if (!game && appMode && hasAccount()) openLatestGame();
+  if (restoreReview) {
+    refitBoard();
+    showReviewScreen(true);
+    if (!game && appMode && hasAccount()) openLatestGame();
+  }
 }
 
 function switchToStorm() {
@@ -368,8 +376,11 @@ export async function initPuzzles() {
   initStorm();
 
   await loadPuzzleConfig();
-  if (!puzzleConfig.enabled) return false;
   $("mode-switch").hidden = false;
+  if (!puzzleConfig.enabled) {
+    $("mode-puzzles").hidden = true;
+    return false;
+  }
   $("pz-src-mine").disabled = !puzzleConfig.has_engine; // it checks the moves
   $("pz-src-mine").title = puzzleConfig.has_engine
     ? "Practice positions from your own analysed games"

@@ -144,12 +144,17 @@
     }, 4000);
     const modePuzzles = document.getElementById("mode-puzzles");
     const modeAnalyze = document.getElementById("mode-analyze");
+    const modeLearn = document.getElementById("mode-learn");
     if (modePuzzles) modePuzzles.addEventListener("click", () => {
       setTimeout(updatePuzzleTracker, 300);
       setTimeout(fitBoardToLockedHeight, 80);
       setTimeout(fitBoardToLockedHeight, 250);
     });
     if (modeAnalyze) modeAnalyze.addEventListener("click", () => {
+      setTimeout(fitBoardToLockedHeight, 80);
+      setTimeout(fitBoardToLockedHeight, 250);
+    });
+    if (modeLearn) modeLearn.addEventListener("click", () => {
       setTimeout(fitBoardToLockedHeight, 80);
       setTimeout(fitBoardToLockedHeight, 250);
     });
@@ -173,7 +178,7 @@
       const r = child.getBoundingClientRect();
       if (r.height > 0) chromeH += r.height + 6;
     }
-    const barW = document.body.classList.contains("puzzle-mode") ? 0 : 32;
+    const barW = (document.body.classList.contains("puzzle-mode") || document.body.classList.contains("learn-mode")) ? 0 : 32;
     const maxByH = Math.max(260, Math.floor((colH - chromeH) / 8) * 8);
     const maxByW = Math.max(260, Math.floor((colW - 26 - barW) / 8) * 8);
     const target = Math.min(maxByH, maxByW);
@@ -189,6 +194,7 @@
     const boardCol = document.querySelector(".board-col");
     const historyCol = document.getElementById("history-col");
     const puzzleRail = document.getElementById("puzzle-rail");
+    const learnRail = document.getElementById("learn-rail");
     const sideCol = document.querySelector(".side-col");
     if (!main || !boardCol || document.getElementById("ccs-split-left")) return;
 
@@ -208,7 +214,7 @@
       el.title = "Drag to resize panels (double-click to reset)";
       el.addEventListener("dblclick", () => {
         if (side === "left") {
-          if (document.body.classList.contains("puzzle-mode")) {
+          if (document.body.classList.contains("puzzle-mode") || document.body.classList.contains("learn-mode")) {
             localStorage.removeItem("ccs_pz_w");
             document.documentElement.style.removeProperty("--ccs-pz-w");
           } else if (document.body.classList.contains("ccs-fullscreen")) {
@@ -232,20 +238,23 @@
         document.body.classList.add("ccs-resizing");
         const startX = e.clientX;
         const inPuzzle = document.body.classList.contains("puzzle-mode");
+        const inLearn = document.body.classList.contains("learn-mode");
         const inFs = document.body.classList.contains("ccs-fullscreen");
         const startW = side === "left"
           ? (inPuzzle && puzzleRail
               ? puzzleRail.getBoundingClientRect().width
-              : inFs && sideCol
-                ? sideCol.getBoundingClientRect().width
-                : boardCol.getBoundingClientRect().width)
+              : inLearn && learnRail
+                ? learnRail.getBoundingClientRect().width
+                : inFs && sideCol
+                  ? sideCol.getBoundingClientRect().width
+                  : boardCol.getBoundingClientRect().width)
           : (historyCol ? historyCol.getBoundingClientRect().width : 330);
 
         const onMove = (ev) => {
           const dx = ev.clientX - startX;
           if (side === "left") {
-            if (inPuzzle) {
-              const nextPz = Math.round(Math.min(520, Math.max(240, startW - dx)));
+            if (inPuzzle || inLearn) {
+              const nextPz = Math.round(Math.min(560, Math.max(260, startW - dx)));
               document.documentElement.style.setProperty("--ccs-pz-w", `${nextPz}px`);
               localStorage.setItem("ccs_pz_w", String(nextPz));
             } else if (inFs) {
@@ -407,9 +416,9 @@
       return;
     }
 
-    // Only switch out of Puzzle mode when a coaching game/position is actually pushed (not on pure UI refresh!)
+    // Only switch out of Puzzle/Learn mode when a coaching game/position is actually pushed (not on pure UI refresh!)
     const modeAnalyze = document.getElementById("mode-analyze");
-    if (d.action !== "refresh" && document.body.classList.contains("puzzle-mode") && modeAnalyze) {
+    if (d.action !== "refresh" && (document.body.classList.contains("puzzle-mode") || document.body.classList.contains("learn-mode")) && modeAnalyze) {
       modeAnalyze.click();
       await new Promise((r) => setTimeout(r, 150));
     }
